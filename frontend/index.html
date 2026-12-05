@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI CODING INSTRUCTER — AI Coding Assistant</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/chat.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- Simplified header -->
+    <header class="topbar">
+      <button type="button" id="menu-toggle" class="icon-btn" aria-label="Open history menu">
+        <span class="menu-icon"></span>
+      </button>
+      <div class="brand">
+        <span class="brand-mark">&gt;_</span>
+        <span class="brand-name">AI CODING INSTRUCTER</span>
+      </div>
+      <div class="topbar-right">
+        <span id="user-name" class="user-name"></span>
+        <button type="button" id="logout-btn" class="btn btn-ghost">Logout</button>
+      </div>
+    </header>
+
+    <div class="app-body">
+      <!-- History drawer (collapsible, no longer a permanent sidebar) -->
+      <nav class="sidebar" id="sidebar" aria-label="History menu">
+        <button type="button" id="new-chat-btn" class="btn btn-primary btn-block">+ New Chat</button>
+        <div class="drawer-label">History</div>
+        <div id="history-list" class="history-list"></div>
+        <div id="history-empty" class="hidden">
+          <p class="muted">No conversations yet.</p>
+        </div>
+        <div class="sidebar-footer">
+          <div class="sidebar-user">
+            <span class="avatar" id="user-avatar">?</span>
+            <span id="sidebar-user-name" class="sidebar-name"></span>
+          </div>
+        </div>
+      </nav>
+      <div class="sidebar-backdrop" id="sidebar-backdrop"></div>
+
+      <!-- Chat conversation -->
+      <main class="main chat-main">
+        <div class="chat-column">
+          <div id="messages" class="messages">
+            <div id="chat-welcome" class="chat-welcome">
+              <p class="welcome-title">How can I help with coding?</p>
+              <p class="muted">Ask about Java, JavaScript, Python, debugging, DSA, APIs and more.</p>
+            </div>
+          </div>
+
+          <form id="chat-form" class="chat-dock">
+            <textarea
+              id="chat-input"
+              class="chat-input"
+              rows="1"
+              placeholder="Ask anything about coding..."
+              aria-label="Ask anything about coding"
+            ></textarea>
+            <button type="submit" id="send-btn" class="btn btn-primary send-btn" disabled aria-label="Send">
+              &#x27A4;
+            </button>
+          </form>
+          <p class="chat-note muted">Enter to send &middot; Shift + Enter for a new line</p>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- History detail modal -->
+  <div id="history-modal" class="modal" role="dialog" aria-modal="true" aria-label="Conversation details">
+    <div class="modal-box modal-wide">
+      <div class="modal-header">
+        <h3>Saved conversation</h3>
+        <button type="button" class="icon-btn" data-close aria-label="Close">&times;</button>
+      </div>
+      <div id="modal-body" class="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" id="modal-delete-btn" class="btn btn-danger-ghost">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Delete confirmation modal -->
+  <div id="confirm-modal" class="modal" role="dialog" aria-modal="true" aria-label="Confirm delete">
+    <div class="modal-box">
+      <h3>Delete this conversation?</h3>
+      <p class="muted">This action cannot be undone.</p>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-ghost" data-cancel>Cancel</button>
+        <button type="button" id="confirm-delete-btn" class="btn btn-danger">Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { requireAuth, logout } from "./js/auth.js";
+    import { initChat } from "./js/chat.js";
+    import { initHistory } from "./js/history.js";
+
+    const user = requireAuth();
+    if (user) {
+      const displayName = user.name || user.email || "User";
+      document.getElementById("user-name").textContent = displayName;
+      document.getElementById("sidebar-user-name").textContent = displayName;
+      document.getElementById("user-avatar").textContent = displayName.charAt(0).toUpperCase();
+
+      document.getElementById("logout-btn").addEventListener("click", logout);
+
+      // History drawer toggle (menu button in the header).
+      const sidebar = document.getElementById("sidebar");
+      const backdrop = document.getElementById("sidebar-backdrop");
+      document.getElementById("menu-toggle").addEventListener("click", () => {
+        const opening = !sidebar.classList.contains("open");
+        sidebar.classList.toggle("open");
+        backdrop.classList.toggle("open");
+        if (opening) window.reloadHistoryIfStale();
+      });
+      backdrop.addEventListener("click", () => {
+        sidebar.classList.remove("open");
+        backdrop.classList.remove("open");
+      });
+
+      initChat();
+      initHistory();
+    }
+  </script>
+</body>
+</html>

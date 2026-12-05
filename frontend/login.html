@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Login — AI CODING INSTRUCTER</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/auth.css" />
+</head>
+<body>
+  <main class="auth-page">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-mark">&gt;_</span>
+        <span class="brand-name">AI CODING INSTRUCTER</span>
+      </div>
+      <p class="muted">AI Coding Assistant — analyze, debug and improve your code.</p>
+
+      <form id="login-form" novalidate>
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" class="input" placeholder="john@example.com" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" class="input" placeholder="Your password" autocomplete="current-password" required />
+        </div>
+        <button type="submit" id="login-btn" class="btn btn-primary btn-block">Login</button>
+      </form>
+
+      <p class="auth-switch">Don't have an account? <a href="register.html">Register</a></p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initLoginPage } from "./js/auth.js";
+    initLoginPage();
+  </script>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Register — AI CODING INSTRUCTER</title>
+  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/auth.css" />
+</head>
+<body>
+  <main class="auth-page">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-mark">&gt;_</span>
+        <span class="brand-name">AI CODING INSTRUCTER</span>
+      </div>
+      <p class="muted">Create your account to start analyzing code.</p>
+
+      <form id="register-form" novalidate>
+        <div class="field">
+          <label for="name">Name</label>
+          <input type="text" id="name" class="input" placeholder="John" autocomplete="name" required />
+        </div>
+        <div class="field">
+          <label for="email">Email</label>
+          <input type="email" id="email" class="input" placeholder="john@example.com" autocomplete="email" required />
+        </div>
+        <div class="field">
+          <label for="password">Password</label>
+          <input type="password" id="password" class="input" placeholder="Minimum 6 characters" autocomplete="new-password" required />
+        </div>
+        <div class="field">
+          <label for="confirm-password">Confirm Password</label>
+          <input type="password" id="confirm-password" class="input" placeholder="Repeat your password" autocomplete="new-password" required />
+        </div>
+        <button type="submit" id="register-btn" class="btn btn-primary btn-block">Create account</button>
+      </form>
+
+      <p class="auth-switch">Already have an account? <a href="login.html">Login</a></p>
+    </div>
+  </main>
+
+  <script type="module">
+    import { initRegisterPage } from "./js/auth.js";
+    initRegisterPage();
+  </script>
+</body>
+</html>
