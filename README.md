@@ -2,6 +2,8 @@
 
 Ask programming questions, follow up on an explanation, and review saved answers. The Express app serves the browser UI and API. MongoDB stores accounts and history, and Gemini generates answers. Submitted code goes to Gemini, so leave credentials out of prompts.
 
+![Start a coding question](docs/welcome.png)
+
 ![Example chat with a simulated answer](docs/chat.png)
 
 ## Run locally
@@ -22,7 +24,7 @@ MongoDB listens on `127.0.0.1:27017` without authentication for local developmen
 
 ## Chat and history
 
-- The browser uses the same origin as the API. For separate hosting, set `API_BASE_URL` in `frontend/config.js`.
+- Local previews at `http://127.0.0.1:3000/frontend/register.html` or the localhost equivalent use Express on port 8000. Other pages use the same origin as the API. For separate hosting, set `API_BASE_URL` in `frontend/config.js`.
 - Send `{"message":"Explain map"}` to `POST /api/chat`. Include the returned `data.conversationId` on follow-ups to use up to six previous exchanges. New Chat and page reload start fresh. History keeps individual exchanges until deleted.
 - `GET /api/history` returns up to 20 records. Pass `nextCursor` as `?before=...` to fetch older records. A null cursor marks the end.
 - Login and registration share 20 requests per IP per 15 minutes. Chat and analysis share 10 requests per authenticated user per minute. Limits return HTTP 429 and reset on process restart. Multiple replicas need a shared rate-limit store.
