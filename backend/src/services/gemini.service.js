@@ -1,3 +1,4 @@
+import { setTimeout as delay } from "node:timers/promises";
 import { getGeminiClient, GEMINI_MODEL, GEMINI_FALLBACK_MODELS } from "../config/gemini.js";
 
 // Build the prompt for each operation, then call the official Gemini SDK.
@@ -105,11 +106,26 @@ const callGemini = async (contents, config) => {
     (m, i, arr) => m && arr.indexOf(m) === i
   );
 
-  let lastError = null;
+  // Share one network retry across all models for this request.
+  let retried = false;
+  async function generate(input) {
+    try {
+      return await ai.models.generateContent(input);
+    } catch (error) {
+      const code = error.cause?.code ?? error.code;
+      const transient = ["ECONNRESET", "ETIMEDOUT", "EAI_AGAIN", "UND_ERR_SOCKET",
+        "UND_ERR_CONNECT_TIMEOUT"].includes(code) || (!code && error.message === "fetch failed");
+      if (retried || !transient) throw error;
+      retried = true;
+      console.warn("Retrying Gemini request", code ?? "fetch failed");
+      await delay(500);
+      return ai.models.generateContent(input);
+    }
+  }
 
   for (const model of modelsToTry) {
     try {
-      const response = await ai.models.generateContent({
+      const response = await generate({
         model,
         contents,
         config,
@@ -123,12 +139,10 @@ const callGemini = async (contents, config) => {
 
       return text;
     } catch (error) {
-      lastError = error;
-      console.error(`Gemini error (model=${model}):`, error.message);
-
       // Retry on "model not available" (404) or transient overload (503/UNAVAILABLE).
       const msg = error.message || "";
       const status = error.status || error.statusCode;
+      console.error("Gemini request failed", model, status ?? error.cause?.code ?? error.name);
       const isRetryable =
         status === 404 || status === 503 || msg.includes("NOT_FOUND") || msg.includes("UNAVAILABLE") || msg.includes("high demand");
 
@@ -141,10 +155,6 @@ const callGemini = async (contents, config) => {
     }
   }
 
-  // Attach a status code so the controller returns 502 instead of 200.
-  // Keep the client message generic (don't leak provider details),
-  // full error is already logged above.
-  console.error("Gemini error:", lastError?.message);
   const err = new Error("Failed to get response from AI service");
   err.statusCode = 502;
   throw err;

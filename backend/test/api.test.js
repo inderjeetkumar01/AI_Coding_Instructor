@@ -70,12 +70,16 @@ test("MongoDB registration, chat isolation, pagination and deletion", async (t) 
   const { data: { token: user } } = await request("auth/login", credentials);
   const other = token();
   const calls = [];
+  let attempts = 0;
   t.mock.method(getGeminiClient().models, "generateContent", async (input) => {
+    if (++attempts === 1) throw new TypeError("fetch failed");
     calls.push(input);
     return { text: "example" };
   });
   const first = await request("chat", { message: "Explain JS" }, user);
   assert.equal(first.status, 200);
+  assert.equal(attempts, 2);
+  assert.equal(await History.countDocuments(), 1);
   const { conversationId } = first.data;
   await request("chat", { message: "More", conversationId }, user);
   assert.deepEqual(calls[1].contents.map(c => c.parts[0].text), ["Explain JS", "example", "More"]);
@@ -99,4 +103,15 @@ test("MongoDB registration, chat isolation, pagination and deletion", async (t) 
 test("authentication requests are limited by IP", async () => {
   for (let i = 0; i < 20; i++) await request("auth/login", {});
   assert.equal((await request("auth/register", {})).status, 429);
+});
+
+test("persistent fetch failures stop after one retry and return a safe error", async (t) => {
+  const generate = t.mock.method(getGeminiClient().models, "generateContent", async () => {
+    throw new TypeError("fetch failed");
+  });
+  const result = await request("chat", { message: "Explain JS" }, token());
+  assert.equal(generate.mock.callCount(), 2);
+  assert.equal(result.status, 502);
+  assert.match(result.message, /AI service/);
+  assert.doesNotMatch(result.message, /fetch failed/);
 });

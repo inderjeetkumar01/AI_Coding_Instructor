@@ -1,124 +1,84 @@
-/* Chat conversation: messages, input dock, send flow, New Chat. */
 import { sendChatMessage } from "./api.js";
-import { toast, escapeHtml, renderAnalysis, wireCopyButtons } from "./utils.js";
+import { escapeHtml, renderAnalysis, wireCopyButtons } from "./utils.js";
 
 export function initChat() {
-  const messages = document.getElementById("messages");
-  const welcome = document.getElementById("chat-welcome");
-  const form = document.getElementById("chat-form");
-  const input = document.getElementById("chat-input");
-  const sendBtn = document.getElementById("send-btn");
-
+  const column = document.querySelector(".chat-column");
+  const messages = document.querySelector("#messages");
+  const title = document.querySelector("#chat-title");
+  const form = document.querySelector("#chat-form");
+  const input = document.querySelector("#chat-input");
+  const send = document.querySelector("#send-btn");
   let conversationId;
-  let sending = false;
-  let hasMessages = false;
+  let pending = null;
 
-  wireCopyButtons(messages); // delegation: covers all future messages
+  wireCopyButtons(messages);
 
-  // Auto-expand input up to a max height.
-  input.addEventListener("input", () => {
+  function updateInput() {
     input.style.height = "auto";
     input.style.height = Math.min(input.scrollHeight, 160) + "px";
-    sendBtn.disabled = sending || input.value.trim() === "";
-  });
+    send.disabled = Boolean(pending) || !input.value.trim();
+  }
 
-  // Enter = send, Shift+Enter = new line.
-  input.addEventListener("keydown", (e) => {
-    if (e.key === "Enter" && !e.shiftKey) {
-      e.preventDefault();
+  for (const example of document.querySelectorAll(".examples button")) {
+    example.onclick = () => {
+      input.value = example.lastChild.textContent;
+      updateInput();
+      input.focus();
+    };
+  }
+
+  input.oninput = updateInput;
+  input.onkeydown = (event) => {
+    if (event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
       form.requestSubmit();
     }
-  });
+  };
 
-  form.addEventListener("submit", async (e) => {
-    e.preventDefault();
+  form.onsubmit = async (event) => {
+    event.preventDefault();
     const text = input.value.trim();
-    if (!text || sending) return;
+    if (!text || pending) return;
 
-    sending = true;
-    sendBtn.disabled = true;
+    if (!messages.childElementCount) title.textContent = text.split("\n")[0];
+    column.classList.remove("empty");
+    const question = document.createElement("div");
+    question.className = "message-user";
+    question.textContent = text;
+    const answer = document.createElement("article");
+    answer.className = "message-assistant";
+    answer.innerHTML = '<div class="loading">Thinking…</div>';
+    messages.append(question, answer);
+    messages.scrollTop = messages.scrollHeight;
+    pending = answer;
     input.value = "";
-    input.style.height = "auto";
-
-    appendUserMessage(text);
-    const loadingEl = appendLoading();
+    updateInput();
 
     try {
-      // A reply arriving after New Chat belongs to the detached conversation.
-      const data = await sendChatMessage(text, conversationId);
-      if (loadingEl.isConnected) conversationId = data.data.conversationId;
-      loadingEl.replaceWith(buildAssistantMessage(data.data.response));
+      const { data } = await sendChatMessage(text, conversationId);
       window.dispatchEvent(new CustomEvent("history-stale"));
+      if (pending !== answer) return;
+      conversationId = data.conversationId;
+      answer.innerHTML = `<div class="analysis">${renderAnalysis(data.response)}</div>`;
     } catch (error) {
-      loadingEl.replaceWith(buildErrorMessage(error.message));
-      toast(error.message);
+      answer.innerHTML = `<div class="result-error">${escapeHtml(error.message)}</div>`;
     } finally {
-      sending = false;
-      sendBtn.disabled = input.value.trim() === "";
-      input.focus();
+      // A reply from a previous chat must leave the current draft alone.
+      if (pending === answer) {
+        pending = null;
+        updateInput();
+      }
     }
-  });
+  };
 
-  function startConversation() {
-    if (!hasMessages) {
-      hasMessages = true;
-      welcome.classList.add("hidden");
-    }
-  }
-
-  function scrollToBottom() {
-    messages.scrollTop = messages.scrollHeight;
-  }
-
-  function appendUserMessage(text) {
-    startConversation();
-    const el = document.createElement("div");
-    el.className = "message message-user";
-    el.innerHTML =
-      `<div class="message-role">You</div>` +
-      `<div class="message-text">${escapeHtml(text)}</div>`;
-    messages.appendChild(el);
-    scrollToBottom();
-  }
-
-  function appendLoading() {
-    const el = document.createElement("div");
-    el.className = "message message-assistant";
-    el.innerHTML =
-      `<div class="message-role"><span class="brand-mark brand-mark-sm">&gt;_</span> AI CODING INSTRUCTOR</div>` +
-      `<div class="loading"><span class="dot"></span><span class="dot"></span>` +
-      `<span class="dot"></span><span class="loading-text">Analyzing...</span></div>`;
-    messages.appendChild(el);
-    scrollToBottom();
-    return el;
-  }
-
-  function buildAssistantMessage(responseText) {
-    const el = document.createElement("div");
-    el.className = "message message-assistant";
-    el.innerHTML =
-      `<div class="message-role"><span class="brand-mark brand-mark-sm">&gt;_</span> AI CODING INSTRUCTOR</div>` +
-      `<div class="analysis">${renderAnalysis(responseText)}</div>`;
-    scrollToBottom();
-    return el;
-  }
-
-  function buildErrorMessage(message) {
-    const el = document.createElement("div");
-    el.className = "message message-assistant";
-    el.innerHTML =
-      `<div class="message-role"><span class="brand-mark brand-mark-sm">&gt;_</span> AI CODING INSTRUCTOR</div>` +
-      `<div class="result-error">${escapeHtml(message)}</div>`;
-    scrollToBottom();
-    return el;
-  }
-
-  // + New Chat: clear the visible conversation only (DB history untouched).
-  window.newChat = () => {
+  return function newChat() {
+    pending = null;
     conversationId = undefined;
-    messages.innerHTML = "";
-    messages.appendChild(welcome);
-    welcome.classList.remove("hidden");
-    hasMessages = false;
+    messages.replaceChildren();
+    title.textContent = "New chat";
+    column.classList.add("empty");
+    input.value = "";
+    updateInput();
+    input.focus();
   };
 }

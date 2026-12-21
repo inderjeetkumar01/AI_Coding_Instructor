@@ -1,14 +1,15 @@
 /* History drawer: grouped list, detail modal, delete. Reuses existing history API. */
 import { fetchHistory, deleteHistoryItem } from "./api.js";
-import { toast, escapeHtml, renderAnalysis, formatDate } from "./utils.js";
+import { toast, escapeHtml, renderAnalysis, formatDate, wireCopyButtons } from "./utils.js";
 
 let items = [];
 let stale = true;
 let nextCursor;
 let loading = false;
 
-export function initHistory() {
+export function initHistory(closeDrawer) {
   const list = document.getElementById("history-list");
+  const sidebar = document.getElementById("sidebar");
   const empty = document.getElementById("history-empty");
   const modal = document.getElementById("history-modal");
   const modalBody = document.getElementById("modal-body");
@@ -16,11 +17,10 @@ export function initHistory() {
 
   let pendingDeleteId = null;
 
-  window.addEventListener("history-stale", () => (stale = true));
-
-  document.getElementById("new-chat-btn").addEventListener("click", () => {
-    window.newChat();
-    closeDrawer();
+  wireCopyButtons(modalBody);
+  window.addEventListener("history-stale", () => {
+    stale = true;
+    if (!sidebar.hidden && !loading) loadHistory();
   });
 
   list.addEventListener("click", (e) => {
@@ -88,7 +88,7 @@ export function initHistory() {
     modalBody.innerHTML =
       `<div class="detail-meta"><span class="muted">${formatDate(item.createdAt)}</span></div>` +
       sourceHtml +
-      `<h4>AI CODING INSTRUCTOR</h4><div class="analysis">${renderAnalysis(item.response)}</div>`;
+      `<h4>Instructor</h4><div class="analysis">${renderAnalysis(item.response)}</div>`;
     modal.classList.add("open");
     closeDrawer();
   }
@@ -105,6 +105,7 @@ export function initHistory() {
       const page = await fetchHistory(before);
       items = before ? items.concat(page.data) : page.data;
       nextCursor = page.nextCursor;
+      if (stale && !sidebar.hidden) queueMicrotask(() => loadHistory());
       render();
     } catch (error) {
       if (!before) {
@@ -147,13 +148,7 @@ export function initHistory() {
     }
   }
 
-  function closeDrawer() {
-    document.getElementById("sidebar").classList.remove("open");
-    document.getElementById("sidebar-backdrop").classList.remove("open");
-  }
-
-  // Load lazily when the drawer opens, and refresh after each new chat reply.
-  window.reloadHistoryIfStale = () => {
-    if (stale) loadHistory();
+  return function refresh() {
+    if (stale && !loading) loadHistory();
   };
 }

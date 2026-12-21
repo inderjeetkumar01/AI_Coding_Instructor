@@ -43,13 +43,15 @@ export function renderAnalysis(text) {
       // Code fence: optional language tag on first line
       const newline = part.indexOf("\n");
       let code = part;
+      let language = "Code";
       if (newline > 0 && part.slice(0, newline).trim().length < 20) {
+        language = part.slice(0, newline).trim() || "Code";
         code = part.slice(newline + 1);
       }
       html +=
         `<div class="code-block">` +
-        `<div class="code-block-bar"><span>code</span>` +
-        `<button type="button" class="btn-copy" data-code="${encodeURIComponent(code.trim())}">Copy</button></div>` +
+        `<div class="code-block-bar"><span>${language}</span>` +
+        `<button type="button" class="btn-copy">Copy</button></div>` +
         `<pre><code>${code.trim()}</code></pre></div>`;
     } else {
       html += formatProse(part);
@@ -66,6 +68,7 @@ function formatProse(text) {
     .map((line) => {
       const trimmed = line.trim();
       if (!trimmed) return "";
+      if (trimmed === "---") return "<hr>";
       if (trimmed.startsWith("### ")) return `<h4>${inline(trimmed.slice(4))}</h4>`;
       if (trimmed.startsWith("## ")) return `<h3>${inline(trimmed.slice(3))}</h3>`;
       if (trimmed.startsWith("# ")) return `<h3>${inline(trimmed.slice(2))}</h3>`;
@@ -122,7 +125,7 @@ export function wireCopyButtons(container) {
   container.addEventListener("click", async (e) => {
     const btn = e.target.closest(".btn-copy");
     if (!btn) return;
-    const ok = await copyText(decodeURIComponent(btn.dataset.code));
+    const ok = await copyText(btn.closest(".code-block").querySelector("code").textContent);
     if (ok) {
       const original = btn.textContent;
       btn.textContent = "Copied";

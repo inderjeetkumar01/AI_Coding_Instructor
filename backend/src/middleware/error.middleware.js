@@ -29,6 +29,13 @@ const errorMiddleware = (err, req, res, next) => {
 
   const statusCode = err.statusCode || 500;
 
+  if (statusCode === 502) {
+    return res.status(502).json({
+      success: false,
+      message: "The AI service couldn't respond. Please try again in a moment.",
+    });
+  }
+
   return res.status(statusCode).json({
     success: false,
     // Never leak secrets or stack traces to the client.
