@@ -3,15 +3,16 @@ import jwt from "jsonwebtoken";
 import User from "../models/user.model.js";
 
 // Simple email format check (good enough for this project).
+const isBlank = (value) => typeof value !== "string" || !value.trim();
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
 // POST /api/auth/register
 export const register = async (req, res, next) => {
   try {
-    const { name, email, password } = req.body;
+    const { name, email, password } = req.body ?? {};
 
     // --- Validation ---
-    if (!name || !email || !password) {
+    if ([name, email, password].some(isBlank)) {
       return res.status(400).json({
         success: false,
         message: "Name, email and password are required.",
@@ -70,9 +71,9 @@ export const register = async (req, res, next) => {
 // POST /api/auth/login
 export const login = async (req, res, next) => {
   try {
-    const { email, password } = req.body;
+    const { email, password } = req.body ?? {};
 
-    if (!email || !password) {
+    if ([email, password].some(isBlank)) {
       return res.status(400).json({
         success: false,
         message: "Email and password are required.",

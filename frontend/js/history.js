@@ -4,6 +4,8 @@ import { toast, escapeHtml, renderAnalysis, formatDate } from "./utils.js";
 
 let items = [];
 let stale = true;
+let nextCursor;
+let loading = false;
 
 export function initHistory() {
   const list = document.getElementById("history-list");
@@ -22,6 +24,7 @@ export function initHistory() {
   });
 
   list.addEventListener("click", (e) => {
+    if (e.target.closest("[data-more]")) return loadHistory(nextCursor);
     const item = e.target.closest("[data-open]");
     if (item) openDetail(item.dataset.open);
   });
@@ -85,28 +88,37 @@ export function initHistory() {
     modalBody.innerHTML =
       `<div class="detail-meta"><span class="muted">${formatDate(item.createdAt)}</span></div>` +
       sourceHtml +
-      `<h4>AI CODING INSTRUCTER</h4><div class="analysis">${renderAnalysis(item.response)}</div>`;
+      `<h4>AI CODING INSTRUCTOR</h4><div class="analysis">${renderAnalysis(item.response)}</div>`;
     modal.classList.add("open");
     closeDrawer();
   }
 
-  async function loadHistory() {
-    list.innerHTML = `<div class="history-loading">Loading history...</div>`;
-    empty.classList.add("hidden");
-    try {
-      // Backend returns { success, data: [ { _id, message?, language?, operation?, code?, response, createdAt } ] }
-      const data = await fetchHistory();
-      items = data.data;
+  async function loadHistory(before) {
+    if (loading) return;
+    loading = true;
+    if (!before) {
       stale = false;
+      list.innerHTML = '<div class="history-loading">Loading history...</div>';
+      empty.classList.add("hidden");
+    }
+    try {
+      const page = await fetchHistory(before);
+      items = before ? items.concat(page.data) : page.data;
+      nextCursor = page.nextCursor;
       render();
     } catch (error) {
-      list.innerHTML = `<div class="history-loading">Failed to load history.</div>`;
+      if (!before) {
+        stale = true;
+        list.innerHTML = '<div class="history-loading">Failed to load history.</div>';
+      }
       toast(error.message);
+    } finally {
+      loading = false;
     }
   }
 
   function render() {
-    if (!items.length) {
+    if (!items.length && !nextCursor) {
       list.innerHTML = "";
       empty.classList.remove("hidden");
       return;
@@ -130,6 +142,9 @@ export function initHistory() {
         );
       })
       .join("");
+    if (nextCursor) {
+      list.insertAdjacentHTML("beforeend", '<button type="button" class="history-row" data-more>Load more</button>');
+    }
   }
 
   function closeDrawer() {

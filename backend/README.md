@@ -1,4 +1,4 @@
-# AI CODING INSTRUCTER — Backend
+# AI CODING INSTRUCTOR — Backend
 
 A simple, beginner-friendly backend where a registered user can send code and ask
 Gemini to **explain**, **debug**, or **improve** it. AI results are saved per user
@@ -24,6 +24,9 @@ in MongoDB.
 
 ## Setup
 
+Start MongoDB from the repository root with `docker compose up -d --wait`. See the [project guide](../README.md).
+
+
 1. This project already exists — do not run `npm init` again. If dependencies
    are missing, install them:
 
@@ -35,14 +38,14 @@ npm install
 2. Copy the example env file and fill in your real values:
 
 ```bash
-copy .env.example .env
+cp .env.example .env
 ```
 
 3. Required environment variables (`backend/.env`):
 
 ```env
 PORT=8000
-MONGODB_URI=your_mongodb_connection_string
+MONGODB_URI=mongodb://127.0.0.1:27017/ai_coding_instructor
 GEMINI_API_KEY=your_gemini_api_key
 JWT_SECRET=your_jwt_secret
 ```
@@ -87,6 +90,7 @@ The middleware verifies the token and sets `req.userId`. Ownership
 | POST   | `/api/auth/register`   | No   | Register a new user                  |
 | POST   | `/api/auth/login`      | No   | Login, receive JWT                   |
 | POST   | `/api/ai`              | Yes  | Explain / debug / improve code       |
+| POST   | `/api/chat`           | Yes  | Send message and optional conversationId |
 | GET    | `/api/history`         | Yes  | Get logged-in user's history         |
 | DELETE | `/api/history/:id`     | Yes  | Delete one history item (owner only) |
 
@@ -191,38 +195,3 @@ console.log(response.text);
 - JWT contains only `userId` and expires in 7 days.
 - Submitted code is never executed — only sent to Gemini for analysis.
 - History queries always filter by `req.userId` from the verified JWT.
-
-## Folder structure
-
-```text
-backend/
-├── src/
-│   ├── config/
-│   │   ├── db.js
-│   │   └── gemini.js
-│   ├── controllers/
-│   │   ├── auth.controller.js
-│   │   ├── ai.controller.js
-│   │   └── history.controller.js
-│   ├── middleware/
-│   │   ├── auth.middleware.js
-│   │   └── error.middleware.js
-│   ├── models/
-│   │   ├── user.model.js
-│   │   └── history.model.js
-│   ├── routes/
-│   │   ├── auth.routes.js
-│   │   ├── ai.routes.js
-│   │   └── history.routes.js
-│   ├── services/
-│   │   └── gemini.service.js
-│   ├── app.js
-│   └── server.js
-├── .env
-├── .env.example
-├── .gitignore
-├── package.json
-└── README.md
-```
-
-This project is a learning project, not production-ready.

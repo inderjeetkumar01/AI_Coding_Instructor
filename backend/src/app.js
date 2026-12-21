@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import { authLimit } from "./middleware/limits.js";
 import express from "express";
 import cors from "cors";
 import authRoutes from "./routes/auth.routes.js";
@@ -9,19 +11,20 @@ import errorMiddleware from "./middleware/error.middleware.js";
 const app = express();
 
 // --- Global middleware ---
-app.use(cors()); // allow frontend (connected later) to call this API
+app.use(cors());
 app.use(express.json()); // parse JSON request bodies
+app.use(express.static(fileURLToPath(new URL("../../frontend/", import.meta.url))));
 
 // --- Public route ---
 app.get("/api/health", (req, res) => {
   res.status(200).json({
     success: true,
-    message: "AI CODING INSTRUCTER API is running",
+    message: "AI CODING INSTRUCTOR API is running",
   });
 });
 
 // --- Feature routes ---
-app.use("/api/auth", authRoutes);
+app.use("/api/auth", authLimit, authRoutes);
 app.use("/api/ai", aiRoutes);
 app.use("/api/chat", chatRoutes);
 app.use("/api/history", historyRoutes);
