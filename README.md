@@ -2,9 +2,9 @@
 
 Ask programming questions, follow up on an explanation, and review saved answers. The Express app serves the browser UI and API. MongoDB stores accounts and history, and Gemini generates answers. Submitted code goes to Gemini, so leave credentials out of prompts.
 
-![Start a coding question](docs/welcome.png)
+![Start a coding question](.github/assets/welcome.png)
 
-![Example chat with a simulated answer](docs/chat.png)
+![Example chat with a simulated answer](.github/assets/chat.png)
 
 ## Run locally
 
@@ -31,7 +31,7 @@ MongoDB listens on `127.0.0.1:27017` without authentication for local developmen
 
 See the [backend guide](backend/README.md) for authentication and code analysis examples.
 
-![Login screen](docs/login.png)
+![Login screen](.github/assets/login.png)
 
 ## Tests
 
