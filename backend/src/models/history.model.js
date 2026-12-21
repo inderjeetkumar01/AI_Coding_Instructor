@@ -8,6 +8,7 @@ const historySchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    conversationId: mongoose.Schema.Types.ObjectId,
     language: {
       type: String,
       enum: ["javascript", "java", "python"],
@@ -32,6 +33,9 @@ const historySchema = new mongoose.Schema(
   },
   { timestamps: true }
 );
+
+historySchema.index({ userId: 1, conversationId: 1, _id: -1 });
+historySchema.index({ userId: 1, _id: -1 });
 
 const History = mongoose.model("History", historySchema);
 

@@ -1,13 +1,14 @@
+import mongoose from "mongoose";
 import History from "../models/history.model.js";
 import { chatWithAssistant } from "../services/gemini.service.js";
 
 // POST /api/chat (protected)
-// Body: { message: "user's complete message" }
+// Send the returned conversationId on follow-ups.
 // The coding-only restriction is enforced by the Gemini system instruction,
 // not by any frontend keyword filter.
 export const chat = async (req, res, next) => {
   try {
-    const { message } = req.body;
+    const { message, conversationId } = req.body ?? {};
 
     if (!message || typeof message !== "string" || message.trim() === "") {
       return res.status(400).json({
@@ -23,11 +24,21 @@ export const chat = async (req, res, next) => {
       });
     }
 
-    const reply = await chatWithAssistant(message.trim());
+    if (conversationId !== undefined && !mongoose.isObjectIdOrHexString(conversationId)) {
+      return res.status(400).json({ success: false, message: "Invalid conversation ID." });
+    }
+
+    const id = conversationId ?? new mongoose.Types.ObjectId();
+    const turns = conversationId
+      ? await History.find({ userId: req.userId, conversationId: id })
+          .sort({ _id: -1 }).limit(6).select("message response").lean()
+      : [];
+    const reply = await chatWithAssistant(message.trim(), turns.reverse());
 
     // Save conversation turn (owner = req.userId from verified JWT).
     await History.create({
       userId: req.userId,
+      conversationId: id,
       message: message.trim(),
       response: reply,
     });
@@ -36,6 +47,7 @@ export const chat = async (req, res, next) => {
       success: true,
       data: {
         response: reply,
+        conversationId: id,
       },
     });
   } catch (error) {

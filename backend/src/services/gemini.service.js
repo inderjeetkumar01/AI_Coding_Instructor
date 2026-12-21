@@ -77,7 +77,7 @@ export const analyzeCode = async (language, code, operation) => {
 // --- Conversational coding assistant (used by POST /api/chat) ---
 // The system instruction below is the AUTHORITATIVE coding-only restriction:
 // the assistant answers only programming questions and refuses everything else.
-const CODING_ONLY_INSTRUCTION = `You are AI CODING INSTRUCTER, a helpful assistant for coding and programming topics only.
+const CODING_ONLY_INSTRUCTION = `You are AI CODING INSTRUCTOR, a helpful assistant for coding and programming topics only.
 
 Allowed topics: programming languages (Java, JavaScript, Python, HTML, CSS, ...), Node.js, Express.js, MongoDB, SQL, Git, GitHub, APIs, REST APIs, data structures and algorithms, debugging, code explanation, code generation, code optimization, programming concepts, and software development.
 
@@ -87,13 +87,16 @@ Rules:
 I\u2019m designed to help with coding and programming-related questions. I can\u2019t help with non-coding requests.
 3. Never execute code; only analyze, explain, write, or discuss it.`;
 
-export const chatWithAssistant = async (message) => {
-  const prompt = `${CODING_ONLY_INSTRUCTION}\n\nUser question:\n${message}`;
-  return callGemini(prompt);
+export const chatWithAssistant = (message, turns = []) => {
+  const contents = turns.flatMap((turn) => [
+    { role: "user", parts: [{ text: turn.message }] },
+    { role: "model", parts: [{ text: turn.response }] },
+  ]);
+  contents.push({ role: "user", parts: [{ text: message }] });
+  return callGemini(contents, { systemInstruction: CODING_ONLY_INSTRUCTION });
 };
 
-// Shared Gemini call with primary + fallback models (deduped).
-const callGemini = async (prompt) => {
+const callGemini = async (contents, config) => {
   const ai = getGeminiClient();
 
   // Primary + fallbacks (deduped). Old 2.x defaults 404 for new API keys,
@@ -108,7 +111,8 @@ const callGemini = async (prompt) => {
     try {
       const response = await ai.models.generateContent({
         model,
-        contents: prompt,
+        contents,
+        config,
       });
 
       const text = response.text;

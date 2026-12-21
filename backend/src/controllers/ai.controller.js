@@ -9,7 +9,7 @@ const ALLOWED_OPERATIONS = ["explain", "debug", "improve"];
 // It is NEVER executed (no eval, no child_process, no compiler).
 export const analyze = async (req, res, next) => {
   try {
-    const { language, code, operation } = req.body;
+    const { language, code, operation } = req.body ?? {};
 
     // --- Validation (before calling Gemini) ---
     if (!language || !code || !operation) {

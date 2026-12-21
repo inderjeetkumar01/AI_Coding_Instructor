@@ -1,6 +1,6 @@
 /* Centralized API layer + token storage. Single place for the backend URL. */
 
-export const API_BASE_URL = "http://localhost:8000";
+import { API_BASE_URL } from "../config.js";
 
 const TOKEN_KEY = "codeassist_token";
 const USER_KEY = "codeassist_user";
@@ -86,10 +86,11 @@ export const analyzeCode = (language, code, operation) =>
   apiFetch("/api/ai", { method: "POST", auth: true, body: { language, code, operation } });
 
 // Conversational coding assistant (new chat UI).
-export const sendChatMessage = (message) =>
-  apiFetch("/api/chat", { method: "POST", auth: true, body: { message } });
+export const sendChatMessage = (message, conversationId) =>
+  apiFetch("/api/chat", { method: "POST", auth: true, body: { message, conversationId } });
 
-export const fetchHistory = () => apiFetch("/api/history", { auth: true });
+export const fetchHistory = (before) =>
+  apiFetch(before ? `/api/history?before=${encodeURIComponent(before)}` : "/api/history", { auth: true });
 
 export const deleteHistoryItem = (id) =>
   apiFetch(`/api/history/${id}`, { method: "DELETE", auth: true });

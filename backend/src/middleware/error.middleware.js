@@ -32,7 +32,7 @@ const errorMiddleware = (err, req, res, next) => {
   return res.status(statusCode).json({
     success: false,
     // Never leak secrets or stack traces to the client.
-    message: err.message || "Something went wrong",
+    message: statusCode >= 500 ? "Something went wrong. Please try again." : "Invalid request.",
   });
 };
 

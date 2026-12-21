@@ -9,6 +9,7 @@ export function initChat() {
   const input = document.getElementById("chat-input");
   const sendBtn = document.getElementById("send-btn");
 
+  let conversationId;
   let sending = false;
   let hasMessages = false;
 
@@ -43,8 +44,9 @@ export function initChat() {
     const loadingEl = appendLoading();
 
     try {
-      // Backend returns { success, data: { response } }
-      const data = await sendChatMessage(text);
+      // A reply arriving after New Chat belongs to the detached conversation.
+      const data = await sendChatMessage(text, conversationId);
+      if (loadingEl.isConnected) conversationId = data.data.conversationId;
       loadingEl.replaceWith(buildAssistantMessage(data.data.response));
       window.dispatchEvent(new CustomEvent("history-stale"));
     } catch (error) {
@@ -83,7 +85,7 @@ export function initChat() {
     const el = document.createElement("div");
     el.className = "message message-assistant";
     el.innerHTML =
-      `<div class="message-role"><span class="brand-mark brand-mark-sm">&gt;_</span> AI CODING INSTRUCTER</div>` +
+      `<div class="message-role"><span class="brand-mark brand-mark-sm">&gt;_</span> AI CODING INSTRUCTOR</div>` +
       `<div class="loading"><span class="dot"></span><span class="dot"></span>` +
       `<span class="dot"></span><span class="loading-text">Analyzing...</span></div>`;
     messages.appendChild(el);
@@ -95,7 +97,7 @@ export function initChat() {
     const el = document.createElement("div");
     el.className = "message message-assistant";
     el.innerHTML =
-      `<div class="message-role"><span class="brand-mark brand-mark-sm">&gt;_</span> AI CODING INSTRUCTER</div>` +
+      `<div class="message-role"><span class="brand-mark brand-mark-sm">&gt;_</span> AI CODING INSTRUCTOR</div>` +
       `<div class="analysis">${renderAnalysis(responseText)}</div>`;
     scrollToBottom();
     return el;
@@ -105,7 +107,7 @@ export function initChat() {
     const el = document.createElement("div");
     el.className = "message message-assistant";
     el.innerHTML =
-      `<div class="message-role"><span class="brand-mark brand-mark-sm">&gt;_</span> AI CODING INSTRUCTER</div>` +
+      `<div class="message-role"><span class="brand-mark brand-mark-sm">&gt;_</span> AI CODING INSTRUCTOR</div>` +
       `<div class="result-error">${escapeHtml(message)}</div>`;
     scrollToBottom();
     return el;
@@ -113,6 +115,7 @@ export function initChat() {
 
   // + New Chat: clear the visible conversation only (DB history untouched).
   window.newChat = () => {
+    conversationId = undefined;
     messages.innerHTML = "";
     messages.appendChild(welcome);
     welcome.classList.remove("hidden");
