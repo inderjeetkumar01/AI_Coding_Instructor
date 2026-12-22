@@ -1,5 +1,5 @@
-import { sendChatMessage } from "./api.js";
-import { escapeHtml, renderAnalysis, wireCopyButtons } from "./utils.js";
+import { sendChatMessage, fetchHistory } from "./api.js";
+import { toast, escapeHtml, renderAnalysis, wireCopyButtons } from "./utils.js";
 
 export function initChat() {
   const column = document.querySelector(".chat-column");
@@ -40,6 +40,12 @@ export function initChat() {
     const text = input.value.trim();
     if (!text || pending) return;
 
+    input.value = "";
+    const answer = appendTurn(text);
+    await submit(text, answer);
+  };
+
+  function appendTurn(text) {
     if (!messages.childElementCount) title.textContent = text.split("\n")[0];
     column.classList.remove("empty");
     const question = document.createElement("div");
@@ -47,21 +53,33 @@ export function initChat() {
     question.textContent = text;
     const answer = document.createElement("article");
     answer.className = "message-assistant";
-    answer.innerHTML = '<div class="loading">Thinking…</div>';
     messages.append(question, answer);
-    messages.scrollTop = messages.scrollHeight;
-    pending = answer;
-    input.value = "";
-    updateInput();
+    return answer;
+  }
 
+  function showAnswer(answer, response) {
+    answer.innerHTML = `<div class="analysis">${renderAnalysis(response)}</div>`;
+  }
+
+  async function submit(text, answer) {
+    pending = answer;
+    answer.innerHTML = '<div class="loading">Thinking…</div>';
+    messages.scrollTop = messages.scrollHeight;
+    updateInput();
     try {
       const { data } = await sendChatMessage(text, conversationId);
       window.dispatchEvent(new CustomEvent("history-stale"));
       if (pending !== answer) return;
       conversationId = data.conversationId;
-      answer.innerHTML = `<div class="analysis">${renderAnalysis(data.response)}</div>`;
+      showAnswer(answer, data.response);
     } catch (error) {
-      answer.innerHTML = `<div class="result-error">${escapeHtml(error.message)}</div>`;
+      answer.innerHTML = `<div class="result-error">${escapeHtml(error.message)}</div>
+        <button class="btn btn-ghost">Retry</button>`;
+      answer.querySelector("button").onclick = () => {
+        if (pending) return;
+        messages.append(answer.previousElementSibling, answer);
+        submit(text, answer);
+      };
     } finally {
       // A reply from a previous chat must leave the current draft alone.
       if (pending === answer) {
@@ -71,7 +89,7 @@ export function initChat() {
     }
   };
 
-  return function newChat() {
+  function newChat() {
     pending = null;
     conversationId = undefined;
     messages.replaceChildren();
@@ -80,5 +98,44 @@ export function initChat() {
     input.value = "";
     updateInput();
     input.focus();
-  };
+  }
+
+  async function resume(item) {
+    const page = await fetchHistory(null, item.conversationId);
+    if (!page.data.length) throw new Error("Conversation no longer available.");
+    newChat();
+    conversationId = item.conversationId;
+    for (const turn of page.data.reverse()) {
+      showAnswer(appendTurn(turn.message), turn.response);
+    }
+    title.textContent = item.title || item.message;
+    if (page.nextCursor) addOlderButton(page.nextCursor);
+    messages.scrollTop = messages.scrollHeight;
+  }
+
+  function addOlderButton(cursor) {
+    const button = document.createElement("button");
+    button.className = "btn btn-ghost";
+    button.textContent = "Load earlier messages";
+    messages.prepend(button);
+    button.onclick = async () => {
+      button.disabled = true;
+      try {
+        const page = await fetchHistory(cursor, conversationId);
+        if (!button.isConnected) return;
+        button.remove();
+        for (const turn of page.data) {
+          const answer = appendTurn(turn.message);
+          showAnswer(answer, turn.response);
+          messages.prepend(answer.previousElementSibling, answer);
+        }
+        if (page.nextCursor) addOlderButton(page.nextCursor);
+      } catch (error) {
+        toast(error.message);
+        button.disabled = false;
+      }
+    };
+  }
+
+  return { newChat, resume };
 }

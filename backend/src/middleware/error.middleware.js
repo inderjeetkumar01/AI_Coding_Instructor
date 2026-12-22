@@ -29,6 +29,10 @@ const errorMiddleware = (err, req, res, next) => {
 
   const statusCode = err.statusCode || 500;
 
+  if (statusCode === 504) {
+    return res.status(504).json({ success: false, message: "The AI service took too long. Please retry." });
+  }
+
   if (statusCode === 502) {
     return res.status(502).json({
       success: false,

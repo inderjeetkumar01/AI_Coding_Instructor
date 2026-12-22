@@ -1,3 +1,4 @@
+import { allowedOrigins } from "./config/environment.js";
 import { fileURLToPath } from "node:url";
 import { authLimit } from "./middleware/limits.js";
 import express from "express";
@@ -11,7 +12,7 @@ import errorMiddleware from "./middleware/error.middleware.js";
 const app = express();
 
 // --- Global middleware ---
-app.use(cors());
+app.use(cors({ origin: allowedOrigins(process.env) }));
 app.use(express.json()); // parse JSON request bodies
 app.use(express.static(fileURLToPath(new URL("../../frontend/", import.meta.url))));
 

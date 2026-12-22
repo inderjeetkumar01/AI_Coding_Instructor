@@ -97,7 +97,26 @@ export const chatWithAssistant = (message, turns = []) => {
   return callGemini(contents, { systemInstruction: CODING_ONLY_INSTRUCTION });
 };
 
-const callGemini = async (contents, config) => {
+async function callGemini(contents, config) {
+  const controller = new AbortController();
+  const timeout = new Error("AI request timed out");
+  timeout.statusCode = 504;
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      reject(timeout);
+      controller.abort();
+    }, 45_000);
+  });
+  try {
+    const request = generateResponse(contents, { ...config, abortSignal: controller.signal });
+    return await Promise.race([request, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const generateResponse = async (contents, config) => {
   const ai = getGeminiClient();
 
   // Primary + fallbacks (deduped). Old 2.x defaults 404 for new API keys,
@@ -118,7 +137,7 @@ const callGemini = async (contents, config) => {
       if (retried || !transient) throw error;
       retried = true;
       console.warn("Retrying Gemini request", code ?? "fetch failed");
-      await delay(500);
+      await delay(500, undefined, { signal: config.abortSignal });
       return ai.models.generateContent(input);
     }
   }
@@ -139,6 +158,7 @@ const callGemini = async (contents, config) => {
 
       return text;
     } catch (error) {
+      if (config.abortSignal.aborted) throw error;
       // Retry on "model not available" (404) or transient overload (503/UNAVAILABLE).
       const msg = error.message || "";
       const status = error.status || error.statusCode;

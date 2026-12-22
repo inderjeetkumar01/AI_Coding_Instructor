@@ -4,8 +4,14 @@ import History from "../models/history.model.js";
 // GET /api/history (protected) — returns ONLY the logged-in user's history.
 export const getHistory = async (req, res, next) => {
   try {
-    const { before } = req.query;
+    const { before, conversationId, group } = req.query;
     const filter = { userId: req.userId };
+    if (conversationId !== undefined) {
+      if (!mongoose.isObjectIdOrHexString(conversationId)) {
+        return res.status(400).json({ success: false, message: "Invalid conversation ID." });
+      }
+      filter.conversationId = conversationId;
+    }
     if (before !== undefined) {
       if (!mongoose.isObjectIdOrHexString(before)) {
         return res.status(400).json({ success: false, message: "Invalid history cursor." });
@@ -13,7 +19,9 @@ export const getHistory = async (req, res, next) => {
       filter._id = { $lt: before };
     }
     const pageSize = 20;
-    const rows = await History.find(filter).sort({ _id: -1 }).limit(pageSize + 1).lean();
+    const rows = group === "conversation" && !conversationId
+      ? await conversationList(req.userId, before, pageSize + 1)
+      : await History.find(filter).sort({ _id: -1 }).limit(pageSize + 1).lean();
     const data = rows.slice(0, pageSize);
     return res.json({
       success: true,
@@ -51,3 +59,20 @@ export const deleteHistory = async (req, res, next) => {
     next(error);
   }
 };
+
+// Group before applying the cursor so older replies never repeat a thread.
+// Legacy answers without a conversation ID remain separate.
+function conversationList(userId, before, limit) {
+  const pipeline = [
+    { $match: { userId: new mongoose.Types.ObjectId(userId) } },
+    { $sort: { _id: -1 } },
+    { $group: {
+      _id: { $ifNull: ["$conversationId", "$_id"] },
+      latest: { $first: "$$ROOT" },
+      title: { $last: "$message" },
+    } },
+    { $replaceWith: { $mergeObjects: ["$latest", { title: "$title" }] } },
+  ];
+  if (before) pipeline.push({ $match: { _id: { $lt: new mongoose.Types.ObjectId(before) } } });
+  return History.aggregate(pipeline).sort({ _id: -1 }).limit(limit);
+}
