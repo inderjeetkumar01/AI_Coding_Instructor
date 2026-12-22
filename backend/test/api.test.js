@@ -1,3 +1,5 @@
+import { validateEnvironment, allowedOrigins } from "../src/config/environment.js";
+import { chatWithAssistant } from "../src/services/gemini.service.js";
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -95,6 +97,13 @@ test("MongoDB registration, chat isolation, pagination and deletion", async (t) 
   const rest = await request("history?before=" + page.nextCursor, undefined, user);
   assert.equal(rest.data.length, 3);
   assert.equal(rest.nextCursor, null);
+  const grouped = await request("history?group=conversation", undefined, user);
+  const older = await request("history?group=conversation&before=" + grouped.nextCursor, undefined, user);
+  assert.equal(older.data.length, 2);
+  assert.equal(older.data[1].title, "Explain JS");
+  assert.equal(older.data[1].message, "More");
+  const thread = await request("history?conversationId=" + conversationId, undefined, user);
+  assert.deepEqual(thread.data.map(row => row.message), ["More", "Explain JS"]);
   const path = "history/" + rest.data[0]._id;
   assert.equal((await request(path, undefined, other, "DELETE")).status, 404);
   assert.equal((await request(path, undefined, user, "DELETE")).status, 200);
@@ -114,4 +123,28 @@ test("persistent fetch failures stop after one retry and return a safe error", a
   assert.equal(result.status, 502);
   assert.match(result.message, /AI service/);
   assert.doesNotMatch(result.message, /fetch failed/);
+});
+
+test("startup requires credentials and production CORS is opt-in", () => {
+  const env = { NODE_ENV: "production", MONGODB_URI: "mongodb://localhost", JWT_SECRET: randomUUID() };
+  assert.throws(() => validateEnvironment(env), /GEMINI_API_KEY/);
+  env.GEMINI_API_KEY = "test";
+  validateEnvironment(env);
+  assert.throws(() => validateEnvironment({ ...env, JWT_SECRET: "short" }), /JWT_SECRET/);
+  assert.deepEqual(allowedOrigins(env), []);
+  env.CORS_ORIGINS = "https://example.org, https://demo.example.org";
+  assert.deepEqual(allowedOrigins(env), ["https://example.org", "https://demo.example.org"]);
+});
+
+test("a stalled model is aborted at the shared deadline", async t => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  let signal;
+  t.mock.method(getGeminiClient().models, "generateContent", ({ config }) => {
+    signal = config.abortSignal;
+    return new Promise(() => {});
+  });
+  const reply = chatWithAssistant("Explain JS");
+  t.mock.timers.tick(45_000);
+  await assert.rejects(reply, { statusCode: 504 });
+  assert.equal(signal.aborted, true);
 });

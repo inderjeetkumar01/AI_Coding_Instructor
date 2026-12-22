@@ -41,11 +41,13 @@ export async function apiFetch(path, { method = "GET", body, auth = false } = {}
   let response;
   try {
     response = await fetch(`${API_BASE_URL}${path}`, {
+      signal: AbortSignal.timeout(60_000),
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch (error) {
+    if (error.name === "TimeoutError") throw new Error("Request timed out. Please retry.");
     throw new Error("Unable to connect to the server. Is the backend running?");
   }
 
@@ -89,8 +91,11 @@ export const analyzeCode = (language, code, operation) =>
 export const sendChatMessage = (message, conversationId) =>
   apiFetch("/api/chat", { method: "POST", auth: true, body: { message, conversationId } });
 
-export const fetchHistory = (before) =>
-  apiFetch(before ? `/api/history?before=${encodeURIComponent(before)}` : "/api/history", { auth: true });
+export function fetchHistory(before, conversationId) {
+  const query = new URLSearchParams(conversationId ? { conversationId } : { group: "conversation" });
+  if (before) query.set("before", before);
+  return apiFetch(`/api/history?${query}`, { auth: true });
+}
 
 export const deleteHistoryItem = (id) =>
   apiFetch(`/api/history/${id}`, { method: "DELETE", auth: true });

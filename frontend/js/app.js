@@ -15,8 +15,8 @@ function setupWorkspace() {
   const mobile = matchMedia("(max-width: 760px)");
   const sidebar = document.querySelector("#sidebar");
   const toggle = document.querySelector("#menu-toggle");
-  const startChat = initChat();
-  const refresh = initHistory(closeDrawer);
+  const { newChat, resume } = initChat();
+  const refresh = initHistory(closeDrawer, resume);
 
   function showSidebar(visible) {
     sidebar.hidden = !visible;
@@ -32,9 +32,9 @@ function setupWorkspace() {
   document.querySelector("#sidebar-backdrop").onclick = closeDrawer;
   document.querySelector("#new-chat-btn").onclick = () => {
     closeDrawer();
-    startChat();
+    newChat();
   };
-  document.querySelector("#clear-chat").onclick = startChat;
+  document.querySelector("#clear-chat").onclick = newChat;
   mobile.onchange = () => showSidebar(!mobile.matches);
   showSidebar(!mobile.matches);
 }

@@ -7,7 +7,7 @@ let stale = true;
 let nextCursor;
 let loading = false;
 
-export function initHistory(closeDrawer) {
+export function initHistory(closeDrawer, resume) {
   const list = document.getElementById("history-list");
   const sidebar = document.getElementById("sidebar");
   const empty = document.getElementById("history-empty");
@@ -15,6 +15,7 @@ export function initHistory(closeDrawer) {
   const modalBody = document.getElementById("modal-body");
   const confirmModal = document.getElementById("confirm-modal");
 
+  const resumeButton = document.getElementById("resume-btn");
   let pendingDeleteId = null;
 
   wireCopyButtons(modalBody);
@@ -47,10 +48,9 @@ export function initHistory(closeDrawer) {
     if (!pendingDeleteId) return;
     try {
       await deleteHistoryItem(pendingDeleteId);
-      items = items.filter((h) => h._id !== pendingDeleteId);
+      await loadHistory();
       modal.classList.remove("open");
-      render();
-      toast("History deleted", "success");
+      toast("Answer deleted", "success");
     } catch (error) {
       toast(error.message);
     } finally {
@@ -61,7 +61,7 @@ export function initHistory(closeDrawer) {
 
   // Title shown for a record: chat message, or old language·operation record.
   function titleOf(h) {
-    if (h.message) return h.message.split("\n")[0].slice(0, 60);
+    if (h.message) return (h.title || h.message).split("\n")[0].slice(0, 60);
     return `${h.language || ""} · ${h.operation || "analysis"}`;
   }
 
@@ -79,6 +79,19 @@ export function initHistory(closeDrawer) {
     const item = items.find((h) => h._id === id);
     if (!item) return;
     modal.dataset.id = id;
+    modal.querySelector("h3").textContent = item.conversationId ? "Latest answer" : "Saved answer";
+    resumeButton.hidden = !item.conversationId;
+    resumeButton.onclick = async () => {
+      resumeButton.disabled = true;
+      try {
+        await resume(item);
+        modal.classList.remove("open");
+      } catch (error) {
+        toast(error.message);
+      } finally {
+        resumeButton.disabled = false;
+      }
+    };
 
     // New chat records show the question; old analysis records show code.
     const sourceHtml = item.message
